@@ -1,10 +1,10 @@
-FROM python:3.9-slim
+FROM python:3.10-slim
 
 WORKDIR /code
 
 # Install common Python packages used in benchmarks
 RUN pip install --no-cache-dir \
-    "weaviate-client>=4.16.7" \
+    "weaviate-client>=4.20.4" \
     python-dotenv \
     requests \
     pytest

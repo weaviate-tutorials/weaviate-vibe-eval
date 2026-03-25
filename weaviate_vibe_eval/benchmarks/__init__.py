@@ -7,7 +7,6 @@ from weaviate_vibe_eval.benchmarks.tasks import (
     Task,
     TaskVariant,
     TaskRegistry,
-    TaskType,
 )
 
 __all__ = [
@@ -17,5 +16,4 @@ __all__ = [
     "Task",
     "TaskVariant",
     "TaskRegistry",
-    "TaskType",
 ]

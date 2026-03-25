@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "weaviate-vibe-eval"
-version = "0.1.1"
+version = "0.2.0"
 description = "Evaluate LLM capabilities with Weaviate client code"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,12 +16,15 @@ dependencies = [
     "openai>=1.99.9",
     "pandas>=2.3.1",
     "python-dotenv>=1.0.0",
-    "weaviate-client>=4.16.7",
+    "weaviate-client>=4.20.4",
     "weaviate-demo-datasets>=0.7.0",
 ]
 
+[project.scripts]
+weaviate-vibe-eval = "weaviate_vibe_eval.cli:main"
+
 [tool.setuptools]
-packages = ["weaviate_vibe_eval"]
+packages = ["weaviate_vibe_eval", "weaviate_vibe_eval.benchmarks", "weaviate_vibe_eval.models", "weaviate_vibe_eval.utils"]
 
 [project.optional-dependencies]
 dev = [

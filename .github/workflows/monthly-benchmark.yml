@@ -1,0 +1,119 @@
+name: Monthly Benchmark Run
+
+on:
+  schedule:
+    # First day of every month at 06:00 UTC
+    - cron: '0 6 1 * *'
+  workflow_dispatch:
+    inputs:
+      models:
+        description: 'Space-separated model enum names (leave empty for default set)'
+        required: false
+        default: ''
+      tasks:
+        description: 'Space-separated task names (leave empty for all)'
+        required: false
+        default: ''
+      repetitions:
+        description: 'Number of repetitions per task'
+        required: false
+        default: '3'
+
+env:
+  ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+  COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  WCD_TEST_URL: ${{ secrets.WCD_TEST_URL }}
+  WCD_TEST_KEY: ${{ secrets.WCD_TEST_KEY }}
+  WCD_RESULTS_URL: ${{ secrets.WCD_RESULTS_URL }}
+  WCD_RESULTS_KEY: ${{ secrets.WCD_RESULTS_KEY }}
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Build Docker image
+        run: |
+          cd docker
+          chmod +x build_image.sh
+          ./build_image.sh
+
+      - name: Run benchmarks (scheduled)
+        if: github.event_name == 'schedule'
+        run: |
+          uv run weaviate-vibe-eval run \
+            --models \
+              CLAUDE_OPUS_4_6 \
+              CLAUDE_SONNET_4_6 \
+              CLAUDE_HAIKU_4_5 \
+              OPENAI_GPT5_20250807 \
+              OPENAI_GPT5_MINI_20250807 \
+              OPENAI_GPT5_NANO_20250807 \
+              OPENAI_O3_20250612 \
+              OPENAI_O4_MINI_20250416 \
+              GEMINI_2_5_PRO \
+              GEMINI_2_5_FLASH \
+              GEMINI_2_5_FLASH_LITE \
+              COHERE_COMMAND_A_03_2025 \
+            --tasks connect create_collection batch_import basic_semantic_search complex_hybrid_query \
+            --repetitions 3 \
+            --store-in-weaviate \
+            --output-dir results/ci
+
+      - name: Run benchmarks (manual)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          MODELS="${{ github.event.inputs.models }}"
+          TASKS="${{ github.event.inputs.tasks }}"
+          REPS="${{ github.event.inputs.repetitions }}"
+
+          CMD="uv run weaviate-vibe-eval run --store-in-weaviate --output-dir results/ci --repetitions ${REPS:-3}"
+
+          if [ -n "$MODELS" ]; then
+            CMD="$CMD --models $MODELS"
+          else
+            CMD="$CMD --models CLAUDE_SONNET_4_6 OPENAI_GPT5_20250807 GEMINI_2_5_PRO COHERE_COMMAND_A_03_2025"
+          fi
+
+          if [ -n "$TASKS" ]; then
+            CMD="$CMD --tasks $TASKS"
+          fi
+
+          eval $CMD
+
+      - name: Generate leaderboard
+        run: |
+          uv run weaviate-vibe-eval leaderboard > results/ci/LEADERBOARD.md
+          cat results/ci/LEADERBOARD.md
+
+      - name: Upload results artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results-${{ github.run_id }}
+          path: results/ci/
+          retention-days: 90
+
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add results/ci/
+          git diff --staged --quiet || git commit -m "chore: monthly benchmark results $(date +%Y-%m-%d)"
+          git push

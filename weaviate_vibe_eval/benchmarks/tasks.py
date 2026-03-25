@@ -568,7 +568,9 @@ client.close()
         TaskVariant.EXTENSIVE_EXAMPLES: EXTENSIVE_EXAMPLE_SET
     },
     canonical_implementation="""
+import os
 import weaviate
+from weaviate.classes.init import Auth
 
 client = weaviate.connect_to_weaviate_cloud(
     cluster_url=os.environ.get("WCD_TEST_URL"),
@@ -593,12 +595,12 @@ with products.batch.dynamic() as batch:
             print("Batch import stopped due to excessive errors.")
             break
 
-failed_objects = collection.batch.failed_objects
+failed_objects = products.batch.failed_objects
 if failed_objects:
     print(f"Number of failed imports: {len(failed_objects)}")
     print(f"First failed object: {failed_objects[0]}")
 
-print(len(collection))
+print(len(products))
 
 client.close()
 """
@@ -743,37 +745,3 @@ task_registry.register_task(slightlyl_similar_made_up_syntax_task)
 
 # For backward compatibility
 BENCHMARK_TASKS = task_registry.get_all_task_variants()
-
-# Enum-like class for task types (makes referring to tasks more explicit)
-class TaskType:
-    """
-    Enum-like class for task types.
-    Provides constants for all registered task variants.
-    """
-    # Dynamic generation of task constants
-    for task_id in BENCHMARK_TASKS.keys():
-        locals()[task_id.upper()] = task_id
-
-    @classmethod
-    def all(cls):
-        """Return all task types as a list."""
-        return [
-            v
-            for k, v in cls.__dict__.items()
-            if not k.startswith("_") and not callable(getattr(cls, k))
-        ]
-
-    @classmethod
-    def zero_shot_tasks(cls):
-        """Return all zero-shot tasks."""
-        return [v for v in cls.all() if v.startswith("zero_shot_")]
-
-    @classmethod
-    def simple_example_tasks(cls):
-        """Return all in-context tasks."""
-        return [v for v in cls.all() if v.startswith("simple_example_")]
-
-    @classmethod
-    def extensive_examples_tasks(cls):
-        """Return all tasks with extensive examples."""
-        return [v for v in cls.all() if v.startswith("extensive_examples_")]
